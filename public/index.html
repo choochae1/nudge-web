@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#d6e6fd">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nudge — 실시간 금융 뉴스</title>
 <meta name="description" content="금융 초보자를 위한 쉬운 실시간 증시·경제·환율 뉴스">
@@ -18,7 +19,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 html{background:#d6e6fd}
-body{background:#f2f3f5;font-family:'Toss Product Sans','Pretendard','Pretendard Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink);-webkit-tap-highlight-color:transparent}
+body{background:#d6e6fd;font-family:'Toss Product Sans','Pretendard','Pretendard Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink);-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;cursor:pointer;transition:transform .12s ease,background .15s ease}
 button:active:not([disabled]){transform:scale(.97)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
@@ -30,7 +31,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .app{width:100%;max-width:402px;min-height:100vh;margin:0 auto;padding-top:calc(28px + env(safe-area-inset-top,0px));position:relative;overflow-x:clip;background:#f2f3f5}
 .app.home{--st:env(safe-area-inset-top,0px);background:radial-gradient(52% 280px at 0% calc(60px + var(--st)),#cde8d6 0,transparent 74%),radial-gradient(46% 280px at 100% calc(50px + var(--st)),#f5edc4 0,transparent 74%),radial-gradient(80% 320px at 55% calc(80px + var(--st)),#8fb9fb 0,transparent 76%),linear-gradient(180deg,#d6e6fd 0,#dce9fd calc(170px + var(--st)),#f2f3f5 calc(380px + var(--st)))}
 html:has(.app.detail){background:#fff}
-html:has(.app:not(.home):not(.detail)){background:#f2f3f5}
+html:has(.app:not(.home):not(.detail)),body:has(.app:not(.home):not(.detail)){background:#f2f3f5}
 @media (min-width:600px){.app{margin:24px auto;min-height:calc(100vh - 48px);border-radius:32px;box-shadow:0 16px 48px rgba(25,31,40,.12)}}
 .screen{animation:fadeUp .28s ease}
 .glass{background:#fff;border:none}
