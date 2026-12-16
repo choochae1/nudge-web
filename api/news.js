@@ -98,24 +98,44 @@ const DOWN = /하락|급락|약세|우려|부진|적자|손실|폭락|순매도|
 const FX = /환율|달러|원화|엔화|위안|외환|dollar/i;
 const ECON = /금리|한국은행|한은|연준|파월|물가|CPI|고용|GDP|성장률|수출|무역|경기|재정|Fed/i;
 
-function freeBuild(m, all, page) {
+const KW_POOL = ["코스피", "코스닥", "반도체", "삼성전자", "SK하이닉스", "금리", "기준금리", "환율", "달러", "수출", "물가", "외국인", "배당", "AI", "2차전지", "현대차", "부동산", "관세", "나스닥", "S&P500", "다우", "연준", "엔비디아", "애플", "테슬라", "국채", "유가", "고용", "실적", "IPO"];
+function topKeywords(news) {
+  const cnt = KW_POOL.map((k) => [k, news.filter((n) => (n.headline + " " + n.summary).includes(k)).length]);
+  return cnt.filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k);
+}
+async function freeBrief(m, news) {
+  const q = await yahooQuotes(m === "kr" ? ["^KS11", "KRW=X"] : ["^GSPC", "^IXIC"]);
+  const mv = (name, x, josa) => (x && x.pct != null ? `${name}${josa} ${Math.abs(x.pct).toFixed(2)}% ${x.pct >= 0 ? "올랐" : "내렸"}` : "");
+  const parts = m === "kr"
+    ? [mv("코스피", q["^KS11"], "는"), q["KRW=X"] ? `원달러 환율은 ${Math.round(q["KRW=X"].price).toLocaleString("ko-KR")}원이에요` : ""]
+    : [mv("S&P500", q["^GSPC"], "은"), mv("나스닥", q["^IXIC"], "은")];
+  const p = parts.filter(Boolean);
+  let s1 = p.length === 2 ? (m === "kr" ? `${p[0]}고 ${p[1]}.` : `${p[0]}고 ${p[1]}어요.`) : p.length ? p[0] + (p[0].endsWith("요") ? "." : "어요.") : "";
+  const good = news.filter((n) => n.sentiment === "호재").length, bad = news.filter((n) => n.sentiment === "악재").length;
+  const mood = good > bad * 1.5 ? "좋은 소식이 더 많아요" : bad > good * 1.5 ? "걱정스러운 소식이 더 많아요" : "좋은 소식과 걱정이 섞여 있어요";
+  return (s1 ? s1 + " " : "") + `뉴스 분위기는 호재 ${good}건, 악재 ${bad}건으로 ${mood}.`;
+}
+
+async function freeBuild(m, all, page) {
   const start = page === 0 ? 0 : CHUNK * (page + 1);
   const size = page === 0 ? CHUNK * 2 : CHUNK;
-  const news = all
-    .filter((it) => /[가-힣]/.test(it.title)) // 번역이 없으니 한국어 기사만
+  const ko = all.filter((it) => /[가-힣]/.test(it.title)); // 번역이 없으니 한국어 기사만
+  // 요약 문구(기사 첫 문장)가 있는 기사를 먼저, 각각 최신순으로
+  const news = [...ko.filter((it) => it.desc), ...ko.filter((it) => !it.desc)]
     .slice(start, start + size)
     .map((it) => ({
       category: FX.test(it.title) ? "환율" : ECON.test(it.title) ? "경제" : "주식",
       market: MARKET_NAME[m],
       sentiment: DOWN.test(it.title) ? "악재" : UP.test(it.title) ? "호재" : "중립",
       headline: it.title,
-      summary: "",
+      summary: it.desc || "",
       source: it.source,
       url: it.link,
       publishedAt: it.t ? new Date(it.t).toISOString() : null,
       tickers: [],
     }));
-  return { news, brief: "", keywords: [], ai: false, fetchedAt: new Date().toISOString(), hasMore: all.length > start + size };
+  const brief = page === 0 && news.length ? await freeBrief(m, news).catch(() => "") : "";
+  return { news, brief, keywords: page === 0 ? topKeywords(news) : [], ai: false, fetchedAt: new Date().toISOString(), hasMore: all.length > start + size };
 }
 
 // ── AI 모드: 이미 요약한 기사는 다시 보내지 않아요 → 새로 올라온 기사만큼만 토큰이 들어요 ──

@@ -439,7 +439,13 @@ function renderDetail(){
   var n=S.selected,d=S.detail,fb=S.fb,seen={},sumEl=hl(n.summary,seen);
   var link=n.url?h('a',{class:'ext glass',href:n.url,target:'_blank',rel:'noopener noreferrer','aria-label':'원문 기사 열기'},extIcon()):null;
   var ai;
-  if(d.off)ai=[];
+  if(d.off){
+    var mood=n.sentiment==='호재'?['pos','📈 좋은 소식이에요','제목에 오름·개선 같은 말이 있어 보통 관련 주식이나 시장에 좋은 영향을 줄 수 있는 소식이에요. 다만 이미 주가에 반영됐을 수도 있어요.']
+      :n.sentiment==='악재'?['neg','📉 걱정되는 소식이에요','제목에 내림·우려 같은 말이 있어 보통 관련 주식이나 시장에 부담이 될 수 있는 소식이에요. 하루 이틀 흐름만 보고 판단하지 않는 게 좋아요.']
+      :['tk','🔎 지켜볼 소식이에요','좋고 나쁨이 아직 뚜렷하지 않은 소식이에요. 관련 숫자나 후속 기사가 나오면 방향이 정해질 수 있어요.'];
+    ai=[h('div',{class:mood[0]},h('div',{class:'lbl'},mood[1]),h('p',null,hl(mood[2],seen))),
+      n.url?h('a',{class:'wbtn',href:n.url,target:'_blank',rel:'noopener noreferrer'},'기사 원문 보기 ↗'):null];
+  }
   else if(d.loading)ai=[skCard('pos','📈 긍정적 영향'),skCard('neg','📉 부정적 영향')];
   else if(d.err)ai=[h('div',{class:'dcard'},h('p',{class:'err'},d.err))];
   else ai=[h('div',{class:'pos'},h('div',{class:'lbl'},'📈 긍정적 영향'),h('p',null,hl(d.pos,seen))),d.neg?h('div',{class:'neg'},h('div',{class:'lbl'},'📉 부정적 영향'),h('p',null,hl(d.neg,seen))):null];
