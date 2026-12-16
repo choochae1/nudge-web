@@ -116,6 +116,26 @@ async function freeBrief(m, news) {
   return (s1 ? s1 + " " : "") + `뉴스 분위기는 호재 ${good}건, 악재 ${bad}건으로 ${mood}.`;
 }
 
+// 기사에 이름이 나오면 관련 종목으로 붙여요 (시세는 Yahoo 실시간)
+const TICKER_MAP = [
+  [/삼성전자/, "005930.KS", "삼성전자"], [/SK하이닉스|하이닉스/, "000660.KS", "SK하이닉스"], [/현대차|현대자동차/, "005380.KS", "현대차"],
+  [/기아/, "000270.KS", "기아"], [/LG에너지솔루션|LG엔솔/, "373220.KS", "LG에너지솔루션"], [/네이버|NAVER/, "035420.KS", "NAVER"],
+  [/카카오/, "035720.KS", "카카오"], [/셀트리온/, "068270.KS", "셀트리온"], [/삼성바이오/, "207940.KS", "삼성바이오로직스"],
+  [/POSCO|포스코/, "005490.KS", "POSCO홀딩스"], [/한화에어로/, "012450.KS", "한화에어로스페이스"], [/KB금융/, "105560.KS", "KB금융"],
+  [/엔비디아|NVIDIA/i, "NVDA", "엔비디아"], [/애플|Apple/, "AAPL", "애플"], [/테슬라|Tesla/, "TSLA", "테슬라"],
+  [/마이크로소프트|MS\b/, "MSFT", "마이크로소프트"], [/아마존/, "AMZN", "아마존"], [/구글|알파벳/, "GOOGL", "알파벳"], [/메타/, "META", "메타"],
+  [/코스피/, "^KS11", "코스피"], [/코스닥/, "^KQ11", "코스닥"], [/나스닥/, "^IXIC", "나스닥"], [/S&P|에스앤피/, "^GSPC", "S&P500"], [/다우/, "^DJI", "다우"],
+  [/환율|달러|원화/, "KRW=X", "달러/원"],
+];
+async function freeTickers(news) {
+  const want = news.map((n) => TICKER_MAP.filter(([re]) => re.test(n.headline + " " + n.summary)).slice(0, 2));
+  const q = await yahooQuotes(want.flat().map(([, s]) => s));
+  news.forEach((n, i) => {
+    n.tickers = want[i].filter(([, s]) => q[s] && q[s].pct != null)
+      .map(([, s, name]) => ({ symbol: DISPLAY[s] || s.replace(/\.(KS|KQ)$/, ""), name, change: fmtPct(q[s].pct) }));
+  });
+}
+
 async function freeBuild(m, all, page) {
   const start = page === 0 ? 0 : CHUNK * (page + 1);
   const size = page === 0 ? CHUNK * 2 : CHUNK;
@@ -134,6 +154,7 @@ async function freeBuild(m, all, page) {
       publishedAt: it.t ? new Date(it.t).toISOString() : null,
       tickers: [],
     }));
+  await freeTickers(news).catch(() => {});
   const brief = page === 0 && news.length ? await freeBrief(m, news).catch(() => "") : "";
   return { news, brief, keywords: page === 0 ? topKeywords(news) : [], ai: false, fetchedAt: new Date().toISOString(), hasMore: all.length > start + size };
 }

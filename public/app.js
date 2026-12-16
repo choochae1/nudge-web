@@ -440,10 +440,14 @@ function renderDetail(){
   var link=n.url?h('a',{class:'ext glass',href:n.url,target:'_blank',rel:'noopener noreferrer','aria-label':'원문 기사 열기'},extIcon()):null;
   var ai;
   if(d.off){
-    var mood=n.sentiment==='호재'?['pos','📈 좋은 소식이에요','제목에 오름·개선 같은 말이 있어 보통 관련 주식이나 시장에 좋은 영향을 줄 수 있는 소식이에요. 다만 이미 주가에 반영됐을 수도 있어요.']
-      :n.sentiment==='악재'?['neg','📉 걱정되는 소식이에요','제목에 내림·우려 같은 말이 있어 보통 관련 주식이나 시장에 부담이 될 수 있는 소식이에요. 하루 이틀 흐름만 보고 판단하지 않는 게 좋아요.']
-      :['tk','🔎 지켜볼 소식이에요','좋고 나쁨이 아직 뚜렷하지 않은 소식이에요. 관련 숫자나 후속 기사가 나오면 방향이 정해질 수 있어요.'];
-    ai=[h('div',{class:mood[0]},h('div',{class:'lbl'},mood[1]),h('p',null,hl(mood[2],seen))),
+    var T={
+      '주식':['회사 실적이나 기대감이 좋아지면 투자자들이 주식을 더 사려고 해서 주가가 오를 수 있어요.','이미 많이 오른 상태라면 실망 매물이 나오거나, 기대만큼 결과가 안 나오면 주가가 떨어질 수 있어요.'],
+      '경제':['경기가 좋아지거나 금리 부담이 줄면 기업 실적과 소비가 늘어 주식 시장에 도움이 될 수 있어요.','물가가 오르거나 금리가 높게 유지되면 돈 빌리는 부담이 커져 기업과 가계가 힘들어질 수 있어요.'],
+      '환율':['환율이 오르면(원화 약세) 수출 기업은 같은 물건을 팔아도 원화로 더 많이 벌 수 있어요.','환율이 오르면 수입품 가격과 해외여행 비용이 비싸지고, 외국인 투자자가 한국 주식을 팔 수 있어요.']
+    }[n.category]||['좋은 흐름이 이어지면 시장 분위기가 밝아질 수 있어요.','예상과 다르게 흘러가면 시장이 불안해질 수 있어요.'];
+    var tag=n.sentiment==='호재'?' (이 뉴스는 호재 쪽이에요)':n.sentiment==='악재'?' (이 뉴스는 악재 쪽이에요)':'';
+    ai=[h('div',{class:'pos'},h('div',{class:'lbl'},'📈 긍정적 영향'+(n.sentiment==='호재'?tag:'')),h('p',null,hl(T[0],seen))),
+      h('div',{class:'neg'},h('div',{class:'lbl'},'📉 부정적 영향'+(n.sentiment==='악재'?tag:'')),h('p',null,hl(T[1],seen))),
       n.url?h('a',{class:'wbtn',href:n.url,target:'_blank',rel:'noopener noreferrer'},'기사 원문 보기 ↗'):null];
   }
   else if(d.loading)ai=[skCard('pos','📈 긍정적 영향'),skCard('neg','📉 부정적 영향')];
