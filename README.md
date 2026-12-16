@@ -23,7 +23,7 @@ dev.mjs            로컬 확인용 서버 (키 없으면 Claude 응답을 가�
 3. **Vercel**: <https://vercel.com> → Add New → Project → 그 저장소 Import
    - Framework Preset: **Other**, Root Directory: 저장소 루트(= nudge-web)
    - Environment Variables 에 `ANTHROPIC_API_KEY` = 1번의 키
-   - (선택) `NUDGE_MODEL` = 쓸 모델. 기본값 `claude-opus-5-5`
+   - (선택) `NUDGE_MODEL` = 쓸 모델. 기본값 `claude-haiku-5-5` (저렴)
 4. Deploy → 나온 주소(`https://xxx.vercel.app`)를 휴대폰에서 열기
 
 ## 홈 화면에 추가
