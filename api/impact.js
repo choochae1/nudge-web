@@ -24,7 +24,7 @@ export default async function handler(req, res) {
       system: SYSTEM,
       prompt: `다음 뉴스를 긍정적 영향과 부정적 영향으로 나누어 설명해주세요.\n뉴스 헤드라인: ${h}\n뉴스 요약: ${s}`,
       schema: SCHEMA,
-      maxTokens: 2000,
+      maxTokens: 500,
     });
     sendJSON(res, 200, { positive: j.positive || "", negative: j.negative || "" }, 86400);
   } catch (e) {

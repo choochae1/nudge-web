@@ -1,5 +1,4 @@
-// GET /api/market — 시장 지표 9개. 숫자는 Yahoo Finance 실시세, 공포탐욕지수만 Claude 웹검색으로 찾아요.
-import { askText, aiEnabled } from "../lib/claude.js";
+// GET /api/market — 시장 지표 9개. 숫자는 Yahoo Finance 실시세, 공포탐욕지수는 CNN.
 import { sendJSON, memo, yahooQuotes, fmtPct, fetchText } from "../lib/util.js";
 
 const SYMBOLS = {
@@ -29,23 +28,8 @@ async function fearGreed() {
   } catch (e) {
     /* 막히면 아래 웹검색으로 */
   }
-  // 2) Claude 웹검색 (30분 캐시) — 키가 없으면 건너뛰어요
-  if (!aiEnabled()) return null;
-  return memo("fg", 30 * 60 * 1000, async () => {
-    const text = await askText({
-      prompt:
-        '웹검색으로 오늘의 CNN Fear & Greed Index 값을 찾아주세요. 응답은 다른 말 없이 JSON 한 줄만: {"value":0~100 숫자,"prev":전일 값 숫자 또는 null}',
-      tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }],
-      maxTokens: 3000,
-    });
-    const m = text.match(/\{[^{}]*"value"[^{}]*\}/);
-    if (!m) return null;
-    const j = JSON.parse(m[0]);
-    const v = Number(j.value);
-    if (!isFinite(v) || v < 0 || v > 100) return null;
-    const p = Number(j.prev);
-    return { value: Math.round(v), label: fgLabel(v), prev: j.prev != null && isFinite(p) ? Math.round(p) : null };
-  });
+  // CNN 이 막히면 비워둬요 (웹검색은 토큰이 많이 들어서 안 써요)
+  return null;
 }
 
 async function build() {

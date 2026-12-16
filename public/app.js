@@ -167,7 +167,7 @@ function cleanNews(raw,m){
   return {items:items,kws:kws,brief:(raw&&typeof raw.brief==='string'?raw.brief.replace(/\s+/g,' ').trim().slice(0,160):'')};
 }
 var MK={kr:'국장',us:'미장'};
-var AUTO_MS=10*60000,lastAuto=Date.now();
+var AUTO_MS=3*60000,lastAuto=Date.now();
 var STORE={kr:null,us:null},liveTok={kr:0,us:0};
 function blank(m){return {news:[],keywords:DEFAULT_KW[m].slice(),mode:'none',loading:false,brief:'',note:'',fetchedAt:null};}
 function snap(){return {news:S.news,keywords:S.keywords,mode:S.mode,loading:S.loading,brief:S.brief,note:S.note,fetchedAt:S.fetchedAt};}
@@ -208,7 +208,7 @@ function setMarket(m){
   if(!st){st=blank(m);var c=readCache(m);if(c)Object.assign(st,c);}
   Object.assign(S,st);
   updateHome();
-  var stale=!S.fetchedAt||Date.now()-S.fetchedAt.getTime()>10*60000;
+  var stale=!S.fetchedAt||Date.now()-S.fetchedAt.getTime()>AUTO_MS;
   if(!S.loading&&(S.mode!=='live'||stale))loadLive(false,m);
 }
 

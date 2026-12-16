@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   if (!q) return sendJSON(res, 400, { error: "empty" });
   if (!aiEnabled()) return sendJSON(res, 503, { error: "no_ai" });
   try {
-    const text = await askText({ system: SYSTEM, prompt: "용어/이슈: " + q, maxTokens: 1500 });
+    const text = await askText({ system: SYSTEM, prompt: "용어/이슈: " + q, maxTokens: 400 });
     sendJSON(res, 200, { text }, 86400);
   } catch (e) {
     console.error("explain", e);

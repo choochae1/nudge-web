@@ -5,7 +5,7 @@ import { candidates } from "../lib/rss.js";
 import { query, sendJSON, memo, yahooQuotes, fmtPct } from "../lib/util.js";
 
 const CHUNK = 16; // Claude 한 번에 보여줄 후보 수
-const PICK = 8; // 그중 고를 기사 수
+const PICK = 6; // 그중 고를 기사 수 (적을수록 토큰 절약)
 
 const ITEM_SCHEMA = {
   type: "object",
@@ -69,7 +69,7 @@ function pickPrompt(m, items, offset) {
     "- category: 주식 | 경제 | 환율\n" +
     "- sentiment: 일반 투자자 입장에서 호재 | 악재 | 중립\n" +
     "- headline: 한국어 제목 60자 이내 (영어 기사는 자연스럽게 번역)\n" +
-    "- summary: 초보자가 이해하도록 쉬운 말 2문장. 어려운 용어는 괄호로 쉬운 말 병기\n" +
+    "- summary: 초보자가 이해하도록 쉬운 말 1문장 (60자 이내)\n" +
     "- tickers: 기사에 직접 나온 종목·지수·환율 최대 2개, Yahoo Finance 심볼로 (미국 주식 NVDA, 한국 유가증권 005930.KS, 코스닥 035720.KQ, 지수 ^KS11 ^KQ11 ^GSPC ^IXIC ^DJI, 원달러 KRW=X). 확실하지 않으면 빈 배열\n" +
     "최신 기사를 우선하세요."
   );
@@ -88,7 +88,7 @@ const SYM_OK = /^[\^A-Z0-9.=\-]{1,15}$/;
 
 async function summarize(m, items, offset) {
   if (!items.length) return [];
-  const out = await askJSON({ system: SYSTEM, prompt: pickPrompt(m, items, offset), schema: PICK_SCHEMA, maxTokens: 6000 });
+  const out = await askJSON({ system: SYSTEM, prompt: pickPrompt(m, items, offset), schema: PICK_SCHEMA, maxTokens: 2500 });
   return (out.news || []).filter((n) => Number.isInteger(n.id) && n.id >= offset && n.id < offset + items.length);
 }
 
@@ -118,69 +118,64 @@ function freeBuild(m, all, page) {
   return { news, brief: "", keywords: [], ai: false, fetchedAt: new Date().toISOString(), hasMore: all.length > start + size };
 }
 
+// ── AI 모드: 이미 요약한 기사는 다시 보내지 않아요 → 새로 올라온 기사만큼만 토큰이 들어요 ──
+const DONE = new Map(); // 기사 링크 → 요약 결과 (Claude 가 뺀 기사는 null)
+function remember(link, v) {
+  DONE.set(link, v);
+  if (DONE.size > 3000) DONE.delete(DONE.keys().next().value);
+}
+
+async function summarizeNew(m, items) {
+  const fresh = items.filter((it) => !DONE.has(it.link));
+  const jobs = [];
+  for (let i = 0; i < fresh.length; i += CHUNK) {
+    const part = fresh.slice(i, i + CHUNK);
+    jobs.push(
+      summarize(m, part, 0).then((picked) => {
+        const byId = new Map(picked.map((n) => [n.id, n]));
+        part.forEach((it, j) => remember(it.link, byId.get(j) || null));
+      })
+    );
+  }
+  const rs = await Promise.allSettled(jobs);
+  const err = rs.find((r) => r.status === "rejected");
+  if (err && !items.some((it) => DONE.get(it.link))) throw err.reason;
+}
+
+const briefMemo = (m, items) =>
+  memo(`brief:${m}`, 30 * 60 * 1000, () =>
+    askJSON({ system: SYSTEM, prompt: briefPrompt(m, items.slice(0, 15)), schema: BRIEF_SCHEMA, maxTokens: 400 })
+  );
+
 async function build(m, page) {
   const all = await candidates(m);
   if (!aiEnabled()) return freeBuild(m, all, page);
-  let groups;
-  if (page === 0) groups = [[0, all.slice(0, CHUNK)], [CHUNK, all.slice(CHUNK, CHUNK * 2)]];
-  else {
-    const start = CHUNK * (page + 1);
-    groups = [[start, all.slice(start, start + CHUNK)]];
-  }
-  const jobs = groups.map(([off, its]) => summarize(m, its, off));
-  const briefJob = page === 0 && all.length ? askJSON({ system: SYSTEM, prompt: briefPrompt(m, all.slice(0, 30)), schema: BRIEF_SCHEMA, maxTokens: 1500 }) : null;
+  const start = page === 0 ? 0 : CHUNK * (page + 1);
+  const size = page === 0 ? CHUNK * 2 : CHUNK;
+  const window = all.slice(start, start + size);
+  const briefJob = page === 0 && all.length ? briefMemo(m, all).catch((e) => (console.error("brief", e.message), null)) : null;
+  await summarizeNew(m, window);
 
-  const picked = (await Promise.allSettled(jobs)).flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  if (!picked.length && groups.some(([, its]) => its.length)) {
-    const firstErr = (await Promise.allSettled(jobs)).find((r) => r.status === "rejected");
-    if (firstErr) throw firstErr.reason;
-  }
+  const rows = window.map((it) => [it, DONE.get(it.link)]).filter(([, n]) => n);
+  const syms = rows.flatMap(([, n]) => n.tickers.map((t) => t.symbol.trim().toUpperCase()).filter((x) => SYM_OK.test(x)));
+  const quotes = await yahooQuotes(syms); // 시세는 매번 새로 (무료)
 
-  const syms = picked.flatMap((n) => n.tickers.map((t) => t.symbol.trim().toUpperCase()).filter((s) => SYM_OK.test(s)));
-  const quotes = await yahooQuotes(syms);
-
-  const seen = new Set();
-  const news = [];
-  for (const n of picked) {
-    const src = all[n.id];
-    if (!src || seen.has(src.link)) continue;
-    seen.add(src.link);
+  const news = rows.map(([src, n]) => {
     const tickers = [];
     for (const t of n.tickers) {
-      const s = t.symbol.trim().toUpperCase();
-      const q = quotes[s];
+      const sym = t.symbol.trim().toUpperCase();
+      const q = quotes[sym];
       if (!q || q.pct == null || tickers.length >= 2) continue;
-      tickers.push({
-        symbol: DISPLAY[s] || s.replace(/\.(KS|KQ)$/, "").replace(/^\^/, ""),
-        name: String(t.name).slice(0, 16),
-        change: fmtPct(q.pct),
-      });
+      tickers.push({ symbol: DISPLAY[sym] || sym.replace(/\.(KS|KQ)$/, "").replace(/^\^/, ""), name: String(t.name).slice(0, 16), change: fmtPct(q.pct) });
     }
-    news.push({
-      category: n.category,
-      market: MARKET_NAME[m],
-      sentiment: n.sentiment,
-      headline: n.headline,
-      summary: n.summary,
-      source: src.source,
-      url: src.link,
-      publishedAt: src.t ? new Date(src.t).toISOString() : null,
-      tickers,
-    });
-  }
+    return {
+      category: n.category, market: MARKET_NAME[m], sentiment: n.sentiment, headline: n.headline, summary: n.summary,
+      source: src.source, url: src.link, publishedAt: src.t ? new Date(src.t).toISOString() : null, tickers,
+    };
+  });
   news.sort((a, b) => (Date.parse(b.publishedAt || "") || 0) - (Date.parse(a.publishedAt || "") || 0));
-
-  let brief = "", keywords = [];
-  if (briefJob) {
-    try {
-      const b = await briefJob;
-      brief = b.brief || "";
-      keywords = b.keywords || [];
-    } catch (e) {
-      console.error("brief", e.message);
-    }
-  }
-  return { news, brief, keywords, fetchedAt: new Date().toISOString(), hasMore: all.length > CHUNK * (page + 2) };
+  const b = briefJob ? await briefJob : null;
+  return { news, brief: b?.brief || "", keywords: b?.keywords || [], fetchedAt: new Date().toISOString(), hasMore: all.length > start + size };
 }
 
 export default async function handler(req, res) {
@@ -188,8 +183,10 @@ export default async function handler(req, res) {
   const m = q.get("m") === "us" ? "us" : "kr";
   const page = Math.max(0, Math.min(6, parseInt(q.get("page") || "0", 10) || 0));
   try {
-    const data = await memo(`news:${m}:${page}`, 9 * 60 * 1000, () => build(m, page));
-    sendJSON(res, 200, data, 600);
+    // 3분마다 새 기사 확인 (AI 모드도 새 기사만 요약하니 토큰이 적게 들어요)
+    const ttl = 3 * 60;
+    const data = await memo(`news:${m}:${page}`, (ttl - 30) * 1000, () => build(m, page));
+    sendJSON(res, 200, data, ttl);
   } catch (e) {
     console.error("news", e);
     sendJSON(res, 502, { error: "news_failed" });
