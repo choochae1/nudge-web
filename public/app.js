@@ -365,8 +365,7 @@ function renderHome(){
     h('div',{class:'panel'},h('div',{class:'tabs',id:'tabs',role:'group','aria-label':'분야 필터'}),h('div',{class:'list',id:'list'}),h('div',{class:'more',id:'more'}),h('p',{class:'note',id:'foot'})));
 }
 function openFind(){
-  searchTok++;S.screen='find';render();
-  var q=document.getElementById('q2');if(q)q.focus();
+  searchTok++;S.screen='find';render();window.scrollTo(0,0);
 }
 function renderFind(){
   var go=function(){openSearch(S.searchInput)};
