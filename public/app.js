@@ -447,8 +447,7 @@ function renderDetail(){
     }[n.category]||['좋은 흐름이 이어지면 시장 분위기가 밝아질 수 있어요.','예상과 다르게 흘러가면 시장이 불안해질 수 있어요.'];
     var tag=n.sentiment==='호재'?' (이 뉴스는 호재 쪽이에요)':n.sentiment==='악재'?' (이 뉴스는 악재 쪽이에요)':'';
     ai=[h('div',{class:'pos'},h('div',{class:'lbl'},'📈 긍정적 영향'+(n.sentiment==='호재'?tag:'')),h('p',null,hl(T[0],seen))),
-      h('div',{class:'neg'},h('div',{class:'lbl'},'📉 부정적 영향'+(n.sentiment==='악재'?tag:'')),h('p',null,hl(T[1],seen))),
-      n.url?h('a',{class:'wbtn',href:n.url,target:'_blank',rel:'noopener noreferrer'},'기사 원문 보기 ↗'):null];
+      h('div',{class:'neg'},h('div',{class:'lbl'},'📉 부정적 영향'+(n.sentiment==='악재'?tag:'')),h('p',null,hl(T[1],seen)))];
   }
   else if(d.loading)ai=[skCard('pos','📈 긍정적 영향'),skCard('neg','📉 부정적 영향')];
   else if(d.err)ai=[h('div',{class:'dcard'},h('p',{class:'err'},d.err))];
