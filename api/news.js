@@ -1,6 +1,6 @@
 // GET /api/news?m=kr|us&page=0
 // Google 뉴스 RSS 후보 → Claude 가 골라서 초보자 말투로 요약 → 관련 종목 등락률은 Yahoo 실시세로 채워요.
-import { askJSON } from "../lib/claude.js";
+import { askJSON, aiEnabled } from "../lib/claude.js";
 import { candidates } from "../lib/rss.js";
 import { query, sendJSON, memo, yahooQuotes, fmtPct } from "../lib/util.js";
 
@@ -92,8 +92,35 @@ async function summarize(m, items, offset) {
   return (out.news || []).filter((n) => Number.isInteger(n.id) && n.id >= offset && n.id < offset + items.length);
 }
 
+// ── 무료 모드: Claude 없이 RSS 제목만 규칙으로 분류해서 보여줘요 ──
+const UP = /상승|급등|반등|최고|호조|강세|돌파|흑자|개선|순매수|rall(y|ies)|surge|jump|gain|record high/i;
+const DOWN = /하락|급락|약세|우려|부진|적자|손실|폭락|순매도|경고|위기|fall|drop|slump|plunge|loss/i;
+const FX = /환율|달러|원화|엔화|위안|외환|dollar/i;
+const ECON = /금리|한국은행|한은|연준|파월|물가|CPI|고용|GDP|성장률|수출|무역|경기|재정|Fed/i;
+
+function freeBuild(m, all, page) {
+  const start = page === 0 ? 0 : CHUNK * (page + 1);
+  const size = page === 0 ? CHUNK * 2 : CHUNK;
+  const news = all
+    .filter((it) => /[가-힣]/.test(it.title)) // 번역이 없으니 한국어 기사만
+    .slice(start, start + size)
+    .map((it) => ({
+      category: FX.test(it.title) ? "환율" : ECON.test(it.title) ? "경제" : "주식",
+      market: MARKET_NAME[m],
+      sentiment: DOWN.test(it.title) ? "악재" : UP.test(it.title) ? "호재" : "중립",
+      headline: it.title,
+      summary: "",
+      source: it.source,
+      url: it.link,
+      publishedAt: it.t ? new Date(it.t).toISOString() : null,
+      tickers: [],
+    }));
+  return { news, brief: "", keywords: [], ai: false, fetchedAt: new Date().toISOString(), hasMore: all.length > start + size };
+}
+
 async function build(m, page) {
   const all = await candidates(m);
+  if (!aiEnabled()) return freeBuild(m, all, page);
   let groups;
   if (page === 0) groups = [[0, all.slice(0, CHUNK)], [CHUNK, all.slice(CHUNK, CHUNK * 2)]];
   else {

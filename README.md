@@ -18,7 +18,7 @@ dev.mjs            로컬 확인용 서버 (키 없으면 Claude 응답을 가�
 
 ## 배포 (처음 한 번)
 
-1. **Anthropic API 키**: <https://platform.claude.com> → API Keys 에서 만들기 (결제 수단 등록 필요)
+1. **(선택) Anthropic API 키** — 없으면 AI 요약 없이 무료 모드로 돌아가요: <https://platform.claude.com> → API Keys 에서 만들기 (결제 수단 등록 필요)
 2. **GitHub**: 새 저장소를 만들고 이 `nudge-web` 폴더를 올리기
 3. **Vercel**: <https://vercel.com> → Add New → Project → 그 저장소 Import
    - Framework Preset: **Other**, Root Directory: 저장소 루트(= nudge-web)

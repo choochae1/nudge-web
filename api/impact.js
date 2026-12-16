@@ -1,5 +1,5 @@
 // GET /api/impact?h=제목&s=요약 — 뉴스의 긍정적·부정적 영향을 2문장씩. 입력 길이를 제한해요.
-import { askJSON } from "../lib/claude.js";
+import { askJSON, aiEnabled } from "../lib/claude.js";
 import { query, sendJSON } from "../lib/util.js";
 
 const SYSTEM =
@@ -18,6 +18,7 @@ export default async function handler(req, res) {
   const h = (q.get("h") || "").replace(/\s+/g, " ").trim().slice(0, 120);
   const s = (q.get("s") || "").replace(/\s+/g, " ").trim().slice(0, 300);
   if (!h) return sendJSON(res, 400, { error: "empty" });
+  if (!aiEnabled()) return sendJSON(res, 503, { error: "no_ai" });
   try {
     const j = await askJSON({
       system: SYSTEM,

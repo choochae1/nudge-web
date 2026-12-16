@@ -50,7 +50,7 @@ var SAMPLE={kr:SAMPLE_KR,us:SAMPLE_US};
 /* ───────── 상태 ───────── */
 var S={screen:'home',market:'kr',news:[],keywords:DEFAULT_KW.kr.slice(),mode:'none',loading:false,brief:'',filter:'전체',note:'',fetchedAt:null,
   searchInput:'',query:'',aiText:'',aiLoading:false,selected:null,detail:{loading:false,pos:'',neg:'',err:''},fb:null,term:null};
-var detailTok=0,searchTok=0;
+var detailTok=0,searchTok=0,noAi=false;
 
 /* ───────── DOM 도우미 (서버·모델 텍스트는 항상 텍스트 노드로) ───────── */
 function h(tag,attrs){
@@ -140,7 +140,7 @@ async function api(path,ms){
   var ctl=new AbortController(),t=setTimeout(function(){ctl.abort()},ms||70000);
   try{
     var r=await fetch(path,{signal:ctl.signal});
-    if(!r.ok){var e=new Error('http '+r.status);e.code=r.status===429?'rate_limited':'http';throw e;}
+    if(!r.ok){var e=new Error('http '+r.status);e.code=r.status===429?'rate_limited':r.status===503?'no_ai':'http';throw e;}
     return await r.json();
   }finally{clearTimeout(t)}
 }
@@ -190,6 +190,7 @@ async function loadLive(force,m){
   try{
     var j=await api('/api/news?m='+m);
     if(tok!==liveTok[m])return;
+    noAi=j.ai===false;
     var c=cleanNews(j,m);
     if(c.items.length<3)return failLive(m,'뉴스를 충분히 찾지 못했어요.');
     var d={news:c.items,keywords:c.kws.length>=3?c.kws:DEFAULT_KW[m].slice(),brief:c.brief,mode:'live',loading:false,fetchedAt:toDate(j.fetchedAt),note:''};
@@ -315,7 +316,7 @@ function updateHome(){
   if(cw){cw.hidden=cn===0;if(cn){var citems=S.news.slice(0,cn),ckey=citems.map(function(n){return n.headline}).join('|');if(cw.getAttribute('data-key')!==ckey){cw.setAttribute('data-key',ckey);buildCar(citems)}}}
   updMore();
   var stt=document.getElementById('stat');if(stt)stt.replaceChildren.apply(stt,statCells());
-  nt.textContent=hasData?'뉴스는 Google 뉴스에서 모아 AI가 쉽게 요약했어요. 등락률은 Yahoo Finance 시세라 조금 늦을 수 있어요. 투자 판단의 근거로 쓰지 마세요.':'샘플 데이터예요. 실제 뉴스가 아니에요.'+(S.note?' ('+S.note+')':'');
+  nt.textContent=hasData?(noAi?'뉴스는 Google 뉴스 최신 기사예요. 호재·악재는 제목 단어로 자동 분류한 거라 틀릴 수 있어요.':'뉴스는 Google 뉴스에서 모아 AI가 쉽게 요약했어요.')+' 등락률은 Yahoo Finance 시세예요. 투자 판단의 근거로 쓰지 마세요.':'샘플 데이터예요. 실제 뉴스가 아니에요.'+(S.note?' ('+S.note+')':'');
 }
 function orbEl(){
   var ob=h('span',{class:'ob'},h('span',{class:'o1'}));
@@ -394,7 +395,9 @@ async function openSearch(q){
   try{
     var j=await api('/api/explain?q='+encodeURIComponent(q),40000);
     if(tok!==searchTok)return;S.aiText=(j&&j.text||'').trim()||'설명을 만들지 못했어요.';
-  }catch(e){if(tok!==searchTok)return;S.aiText=errMsg(e,'설명을 불러오는 데 실패했어요. 잠시 후 다시 시도해주세요.');}
+  }catch(e){if(tok!==searchTok)return;
+    if(e&&e.code==='no_ai')S.aiText=TERMS[q]||('아직 "'+q+'" 설명이 사전에 없어요. 지금은 기본 용어 사전에 있는 말만 설명할 수 있어요.');
+    else S.aiText=errMsg(e,'설명을 불러오는 데 실패했어요. 잠시 후 다시 시도해주세요.');}
   S.aiLoading=false;render();
 }
 function relatedNews(){
@@ -405,7 +408,7 @@ function renderSearch(){
   var body=S.aiLoading?h('div',{style:'display:flex;flex-direction:column;gap:9px'},[100,88,72,100,60].map(function(w,i){return h('div',{class:'sk',style:'width:'+w+'%;animation-delay:'+(i*.15)+'s'})})):h('p',null,hl(S.aiText,{}));
   return h('div',{class:'screen',style:'padding-bottom:40px'},
     h('div',{class:'bar'},h('button',{class:'back glass',type:'button','aria-label':S.origin==='find'?'검색으로':'홈으로',onclick:S.origin==='find'?openFind:goHome},'←'),h('div',{class:'q'},'"'+S.query+'"')),
-    h('div',{class:'ai'},h('div',{class:'lbl'},'AI 쉬운 설명'),body),
+    h('div',{class:'ai'},h('div',{class:'lbl'},noAi?'쉬운 설명':'AI 쉬운 설명'),body),
     h('div',{class:'sec'},h('div',{class:'lbl'},'관련 뉴스'+(S.mode==='sample'?' (샘플)':''))),
     h('div',{class:'col list'},relatedNews().map(function(n){return newsCard(n,true)})));
 }
@@ -418,7 +421,7 @@ async function openDetail(n){
     if(tok!==detailTok)return;
     var pos=j&&typeof j.positive==='string'?j.positive:'',neg=j&&typeof j.negative==='string'?j.negative:'';
     S.detail=pos?{loading:false,pos:pos,neg:neg,err:''}:{loading:false,pos:'',neg:'',err:'해석을 만들지 못했어요.'};
-  }catch(e){if(tok!==detailTok)return;S.detail={loading:false,pos:'',neg:'',err:errMsg(e,'해석을 불러오는 데 실패했어요.')};}
+  }catch(e){if(tok!==detailTok)return;S.detail={loading:false,pos:'',neg:'',err:'',off:e&&e.code==='no_ai'};if(!S.detail.off)S.detail.err=errMsg(e,'해석을 불러오는 데 실패했어요.');}
   render();
 }
 function skCard(cls,label){
@@ -436,7 +439,8 @@ function renderDetail(){
   var n=S.selected,d=S.detail,fb=S.fb,seen={},sumEl=hl(n.summary,seen);
   var link=n.url?h('a',{class:'ext glass',href:n.url,target:'_blank',rel:'noopener noreferrer','aria-label':'원문 기사 열기'},extIcon()):null;
   var ai;
-  if(d.loading)ai=[skCard('pos','📈 긍정적 영향'),skCard('neg','📉 부정적 영향')];
+  if(d.off)ai=[];
+  else if(d.loading)ai=[skCard('pos','📈 긍정적 영향'),skCard('neg','📉 부정적 영향')];
   else if(d.err)ai=[h('div',{class:'dcard'},h('p',{class:'err'},d.err))];
   else ai=[h('div',{class:'pos'},h('div',{class:'lbl'},'📈 긍정적 영향'),h('p',null,hl(d.pos,seen))),d.neg?h('div',{class:'neg'},h('div',{class:'lbl'},'📉 부정적 영향'),h('p',null,hl(d.neg,seen))):null];
   var meta=[n.source,timeAgo(n.publishedAt)].filter(Boolean).join(' · ');
@@ -444,7 +448,7 @@ function renderDetail(){
     h('div',{class:'bar',style:'padding-bottom:12px'},h('button',{class:'back glass',type:'button','aria-label':'홈으로',onclick:goHome},'←'),
       h('span',{class:'cat',style:'color:'+catColor(n.category)+';letter-spacing:.5px'},n.category),h('span',{class:'ntime',style:'margin-left:auto'},meta),link),
     h('div',{class:'col'},
-      h('div',{class:'dcard'},h('h2',null,n.headline),h('p',null,sumEl)),
+      h('div',{class:'dcard'},h('h2',null,n.headline),n.summary?h('p',null,sumEl):null),
       ai,tickerCard(n),
       h('div',{class:'fb'},h('h3',null,'도움이 됐나요?'),
         h('div',{class:'fbr'},h('button',{type:'button','aria-pressed':String(fb==='helpful'),onclick:function(){if(!S.fb){S.fb='helpful';render()}}},'👍 됐어요'),

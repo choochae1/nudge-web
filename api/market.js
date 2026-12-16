@@ -1,5 +1,5 @@
 // GET /api/market — 시장 지표 9개. 숫자는 Yahoo Finance 실시세, 공포탐욕지수만 Claude 웹검색으로 찾아요.
-import { askText } from "../lib/claude.js";
+import { askText, aiEnabled } from "../lib/claude.js";
 import { sendJSON, memo, yahooQuotes, fmtPct, fetchText } from "../lib/util.js";
 
 const SYMBOLS = {
@@ -29,7 +29,8 @@ async function fearGreed() {
   } catch (e) {
     /* 막히면 아래 웹검색으로 */
   }
-  // 2) Claude 웹검색 (30분 캐시)
+  // 2) Claude 웹검색 (30분 캐시) — 키가 없으면 건너뛰어요
+  if (!aiEnabled()) return null;
   return memo("fg", 30 * 60 * 1000, async () => {
     const text = await askText({
       prompt:

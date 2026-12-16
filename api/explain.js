@@ -1,5 +1,5 @@
 // GET /api/explain?q=용어 — 금융 용어를 초보자 말투로 3문장 설명. 입력은 40자로 제한해요.
-import { askText } from "../lib/claude.js";
+import { askText, aiEnabled } from "../lib/claude.js";
 import { query, sendJSON } from "../lib/util.js";
 
 const SYSTEM =
@@ -10,6 +10,7 @@ const SYSTEM =
 export default async function handler(req, res) {
   const q = (query(req).get("q") || "").replace(/\s+/g, " ").trim().slice(0, 40);
   if (!q) return sendJSON(res, 400, { error: "empty" });
+  if (!aiEnabled()) return sendJSON(res, 503, { error: "no_ai" });
   try {
     const text = await askText({ system: SYSTEM, prompt: "용어/이슈: " + q, maxTokens: 1500 });
     sendJSON(res, 200, { text }, 86400);
