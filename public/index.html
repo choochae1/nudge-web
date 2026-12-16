@@ -18,7 +18,7 @@
 :root{--ink:#191f28;--slate:#333d4b;--body:#4e5968;--sub:#6b7684;--line:#e5e8eb;--surf:#f2f4f6;--blue:#3182f6;--blue-d:#1b64da;--blue-w:#e8f3ff}
 *{box-sizing:border-box}
 html,body{margin:0}
-html{background:#e4effe}
+html{background:#d6e6fd}
 body{background:#f2f3f5;font-family:'Toss Product Sans','Pretendard','Pretendard Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink);-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;cursor:pointer;transition:transform .12s ease,background .15s ease}
 button:active:not([disabled]){transform:scale(.97)}
@@ -29,7 +29,9 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .app{width:100%;max-width:402px;min-height:100vh;margin:0 auto;padding-top:calc(28px + env(safe-area-inset-top,0px));position:relative;overflow-x:clip;background:#f2f3f5}
-.app.home{background:radial-gradient(48% 230px at 0% 100px,#cde8d6 0,transparent 74%),radial-gradient(42% 230px at 100% 90px,#f5edc4 0,transparent 74%),radial-gradient(75% 270px at 55% 120px,#8fb9fb 0,transparent 76%),linear-gradient(180deg,#e4effe 0,#dce9fd 170px,#f2f3f5 380px)}
+.app.home{--st:env(safe-area-inset-top,0px);background:radial-gradient(52% 280px at 0% calc(60px + var(--st)),#cde8d6 0,transparent 74%),radial-gradient(46% 280px at 100% calc(50px + var(--st)),#f5edc4 0,transparent 74%),radial-gradient(80% 320px at 55% calc(80px + var(--st)),#8fb9fb 0,transparent 76%),linear-gradient(180deg,#d6e6fd 0,#dce9fd calc(170px + var(--st)),#f2f3f5 calc(380px + var(--st)))}
+html:has(.app.detail){background:#fff}
+html:has(.app:not(.home):not(.detail)){background:#f2f3f5}
 @media (min-width:600px){.app{margin:24px auto;min-height:calc(100vh - 48px);border-radius:32px;box-shadow:0 16px 48px rgba(25,31,40,.12)}}
 .screen{animation:fadeUp .28s ease}
 .glass{background:#fff;border:none}
