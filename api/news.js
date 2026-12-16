@@ -224,8 +224,8 @@ export default async function handler(req, res) {
   const m = q.get("m") === "us" ? "us" : "kr";
   const page = Math.max(0, Math.min(6, parseInt(q.get("page") || "0", 10) || 0));
   try {
-    // 3분마다 새 기사 확인 (AI 모드도 새 기사만 요약하니 토큰이 적게 들어요)
-    const ttl = 3 * 60;
+    // 5분마다 새 기사 확인 (AI 모드도 새 기사만 요약하니 토큰이 적게 들어요)
+    const ttl = 5 * 60;
     const data = await memo(`news:${m}:${page}`, (ttl - 30) * 1000, () => build(m, page));
     sendJSON(res, 200, data, ttl);
   } catch (e) {
