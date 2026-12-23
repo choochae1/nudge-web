@@ -2,6 +2,8 @@
 
 금융 초보자용 실시간 뉴스 앱. Claude 앱 없이 브라우저/홈 화면 앱으로 동작해요.
 
+🔗 **https://nudge-web-henna.vercel.app**
+
 ## 구조
 
 ```
